@@ -1,0 +1,94 @@
+name: build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Android SDK
+        run: |
+          sdk="$ANDROID_HOME"
+          if [ ! -d "$sdk/platforms/android-35" ] || [ ! -d "$sdk/build-tools/35.0.0" ]; then
+            "$sdk/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          fi
+      - name: Tests
+        working-directory: android
+        run: |
+          mkdir -p /tmp/t
+          javac -encoding UTF-8 -d /tmp/t src/dev/simple/tunnel/AccessKey.java src/dev/simple/tunnel/DailyCutoff.java tests/*.java
+          java -cp /tmp/t ParserTest
+          java -cp /tmp/t CutoffTest
+      - name: Build
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: python3 build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SimpleTunnel-android
+          path: android/build/SimpleTunnel.apk
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: macos
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests
+        run: |
+          swiftc -swift-version 5 Sources/Core.swift Tests/main.swift -o /tmp/core-tests
+          /tmp/core-tests
+      - name: Build
+        run: bash build.sh arm64 && bash build.sh x86_64
+      - name: Engine accepts generated configs
+        run: |
+          res=build/arm64/iTUNEL.app/Contents/Resources
+          # Выдуманные ключи. Открытый ключ Reality: 32 случайных байта.
+          pbk=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')
+          ss="ss://$(printf 'chacha20-ietf-poly1305:test' | base64)@192.0.2.1:443"
+          vless="vless://11111111-2222-3333-4444-555555555555@192.0.2.2:443?flow=xtls-rprx-vision&security=reality&sni=www.example.com&pbk=$pbk&sid=ab12"
+          for key in "$ss" "$vless"; do
+            echo "$key" | "$res/itunel-helper" --config > /tmp/config.json
+            "$res/sing-box" check -c /tmp/config.json
+          done
+      - name: Service installs, answers and uninstalls
+        run: |
+          res="$PWD/build/arm64/iTUNEL.app/Contents/Resources"
+          sudo bash "$res/install-helper.sh" "$res" "$(id -u)"
+          sleep 2
+          python3 - <<'PY'
+          import json, os, socket
+          def ask(m):
+              s = socket.socket(socket.AF_UNIX); s.settimeout(30)
+              s.connect(f"/var/run/itunel3-{os.getuid()}.sock")
+              s.sendall(json.dumps(m).encode() + b"\n")
+              return json.loads(s.makefile().readline())
+          r = ask({"command": "status"}); print(r); assert r["state"] == "off" and r["version"] == 300
+          r = ask({"command": "connect", "id": "x", "key": "ss://broken"}); print(r); assert "error" in r
+          r = ask({"command": "run"}); assert "error" in r
+          PY
+          sudo bash "$res/uninstall-helper.sh"
+          test ! -e "/Library/Application Support/iTUNEL"
+      - name: App starts
+        run: |
+          build/arm64/iTUNEL.app/Contents/MacOS/iTUNEL & pid=$!
+          sleep 5
+          kill -0 $pid
+          kill $pid
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iTUNEL-macos
+          path: macos/build/iTUNEL-3.0-*.zip
+          if-no-files-found: error

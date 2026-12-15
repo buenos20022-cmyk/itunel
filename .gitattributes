@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.aar binary
+*.jar binary
+*.icns binary

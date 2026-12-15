@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Simple Tunnel</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:#eef4ff;font:17px/1.45 system-ui,sans-serif;min-height:100vh;padding:28px 20px 40px}
+main{max-width:440px;margin:auto}
+h1{font-size:30px;letter-spacing:-.5px;margin:0 0 6px}
+h2{font-size:17px;margin:32px 0 12px}
+button,input,textarea{font:inherit;color:inherit}
+button{border:0;border-radius:14px;min-height:48px;padding:12px 16px;background:#24344b}
+button:disabled{opacity:.4}
+.main{width:100%;background:#65dfbc;color:#10251f;font-weight:650;font-size:18px;min-height:56px}
+.main.stop{background:#24344b;color:#eef4ff}
+:focus-visible{outline:2px solid #65dfbc;outline-offset:2px}
+#status{margin:0 0 20px;color:#a9bad0;min-height:26px;overflow-wrap:anywhere}
+#dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#8090a8;margin-right:8px}
+ul{list-style:none;margin:0;padding:0}
+li{background:#172338;border:1px solid #2a3a52;border-radius:16px;margin-bottom:10px;overflow:hidden}
+li.on{border-color:#65dfbc}
+.pick{display:flex;align-items:center;gap:14px;padding:14px 16px;cursor:pointer}
+.pick input{width:20px;height:20px;margin:0;flex:none;accent-color:#65dfbc}
+.pick span{min-width:0;overflow-wrap:anywhere}
+.pick b{display:block;font-weight:600}
+.pick i{font-style:normal;font-size:14px;color:#a9bad0}
+.row{display:flex;gap:8px;padding:0 16px 14px}
+.row button{flex:1;font-size:15px;min-height:44px;padding:8px}
+.danger{color:#ffb3ad}
+.danger.sure{background:#7c2a2a;color:#fff}
+#empty{color:#a9bad0;margin:0 0 12px}
+label.field{display:block;font-size:15px;color:#a9bad0;margin:0 0 14px}
+.field input,.field textarea{display:block;width:100%;margin-top:6px;border:1px solid #34465f;border-radius:12px;background:#172338;color:#fff;padding:12px 14px}
+.field textarea{height:104px;resize:none;font-family:monospace;font-size:15px}
+#formError{color:#ffb3ad;font-size:15px;margin:0 0 14px}
+form .row{padding:0}
+form .ok{background:#65dfbc;color:#10251f;font-weight:600}
+.switch{display:flex;gap:14px;align-items:flex-start;margin-top:28px}
+.switch input{width:22px;height:22px;margin:2px 0 0;flex:none;accent-color:#65dfbc}
+.switch small{display:block;color:#a9bad0;font-size:14px}
+footer{margin-top:32px;color:#8ea3be;font-size:13px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Simple Tunnel</h1>
+<p id="status" role="status"><span id="dot"></span><span id="text">Отключено</span></p>
+<button id="toggle" class="main">Подключить</button>
+
+<h2>Туннели</h2>
+<p id="empty" hidden>Пока пусто. Добавьте ключ ss:// от своего сервера.</p>
+<ul id="list"></ul>
+<button id="addOpen" style="width:100%">Добавить туннель</button>
+
+<form id="form" hidden>
+<h2 id="formTitle">Новый туннель</h2>
+<label class="field" id="keyField">Ключ ss://<textarea id="key" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false"></textarea></label>
+<label class="field">Название<input id="name" maxlength="40" autocomplete="off"></label>
+<p id="formError" role="alert" hidden></p>
+<div class="row"><button type="button" id="cancel">Отмена</button><button class="ok" id="save">Сохранить</button></div>
+</form>
+
+<label class="switch"><input type="checkbox" id="autoOff"><span>Отключать каждый день в 01:00 UTC<small>Снова включать VPN нужно вручную.</small></span></label>
+<footer>Версия 0.4 · Неофициальный клиент на движке Outline · Apache License 2.0</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let data = {items: [], selected: '', autoOff: false}, state = {}, editing = null, sure = null, notice = '', lastKey = '';
+
+function button(text, action, disabled) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = text; b.disabled = disabled; b.onclick = action;
+  return b;
+}
+function reload() { data = JSON.parse(App.list()); if (data.error) notice = data.error; draw(); }
+function act(error) { notice = error; sure = null; reload(); }
+
+function draw() {
+  const locked = !!(state.active || state.busy), list = $('list');
+  list.textContent = '';
+  for (const t of data.items) {
+    const li = document.createElement('li'), pick = document.createElement('label'), radio = document.createElement('input');
+    const text = document.createElement('span'), name = document.createElement('b'), address = document.createElement('i');
+    const inUse = locked && state.tunnelId === t.id;
+    li.className = t.id === data.selected ? 'on' : '';
+    pick.className = 'pick';
+    radio.type = 'radio'; radio.name = 'tunnel'; radio.checked = t.id === data.selected; radio.disabled = locked;
+    radio.onchange = () => act(App.select(t.id));
+    name.textContent = t.name; address.textContent = t.address;
+    text.append(name, address); pick.append(radio, text);
+    const row = document.createElement('div'); row.className = 'row';
+    const del = button(sure === t.id ? 'Точно удалить?' : 'Удалить', () => {
+      if (sure === t.id) act(App.remove(t.id)); else { sure = t.id; draw(); }
+    }, inUse);
+    del.className = 'danger' + (sure === t.id ? ' sure' : '');
+    row.append(button('Переименовать', () => openForm(t), false), del);
+    li.append(pick, row); list.append(li);
+  }
+  $('empty').hidden = data.items.length > 0;
+  $('autoOff').checked = data.autoOff; $('autoOff').disabled = locked;
+  drawStatus();
+}
+function drawStatus() {
+  const on = state.active || state.busy, current = data.items.find(t => t.id === state.tunnelId);
+  $('text').textContent = notice || (state.status || '') + (state.active && current ? ' · ' + current.name : '');
+  $('dot').style.background = state.active ? '#65dfbc' : state.busy ? '#ffd77a' : '#8090a8';
+  $('toggle').textContent = state.active ? 'Отключить' : state.busy ? 'Отменить' : 'Подключить';
+  $('toggle').className = 'main' + (on ? ' stop' : '');
+  $('toggle').disabled = !on && !data.selected;
+}
+function poll() {
+  const raw = App.state();
+  if (raw === lastKey) return;
+  lastKey = raw; state = JSON.parse(raw); notice = data.error || ''; draw();
+}
+function openForm(t) {
+  editing = t; sure = null;
+  $('formTitle').textContent = t ? 'Переименовать туннель' : 'Новый туннель';
+  $('keyField').hidden = !!t; $('key').value = ''; $('name').value = t ? t.name : '';
+  $('name').placeholder = t ? '' : 'Можно не заполнять';
+  $('formError').hidden = true; $('form').hidden = false; $('addOpen').hidden = true;
+  (t ? $('name') : $('key')).focus(); $('form').scrollIntoView({block: 'center'});
+}
+function closeForm() { $('form').hidden = true; $('addOpen').hidden = false; $('key').value = ''; editing = null; }
+
+$('toggle').onclick = () => { notice = ''; if (state.active || state.busy) App.disconnect(); else App.connect(); lastKey = ''; poll(); };
+$('addOpen').onclick = () => openForm(null);
+$('cancel').onclick = closeForm;
+$('autoOff').onchange = e => act(App.setAutoOff(e.target.checked));
+$('form').onsubmit = e => {
+  e.preventDefault();
+  const error = editing ? App.rename(editing.id, $('name').value) : App.add($('name').value, $('key').value);
+  if (error) { $('formError').textContent = error; $('formError').hidden = false; return; }
+  closeForm(); act('');
+};
+reload(); poll(); setInterval(poll, 700);
+</script>
+</body>
+</html>
