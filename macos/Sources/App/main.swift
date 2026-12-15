@@ -246,7 +246,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         if color != .systemGray {
             // В строке меню обычные значки одноцветные, цвет задаём явно.
             icon = icon?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 16, weight: .medium)
-                .applying(NSImage.SymbolConfiguration(hierarchicalColor: color)))
+                .applying(NSImage.SymbolConfiguration(paletteColors: connected ? [.white, color] : [color])))
             icon?.isTemplate = false
         }
         statusItem?.button?.image = icon
