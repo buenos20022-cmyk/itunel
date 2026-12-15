@@ -96,6 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
     private var installed = false, working = false
     private var state = "off", status = "", activeID = ""
 
+    private let statusDot = NSImageView()
     private let statusLabel = NSTextField(labelWithString: "")
     private let table = NSTableView()
     private let emptyLabel = NSTextField(labelWithString: "Добавьте ссылку ss:// или vless:// от своего сервера")
@@ -110,8 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildMainMenu()
         buildWindow()
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.title = "VPN"
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let menu = NSMenu()
         menu.delegate = self
         statusItem.menu = menu
@@ -173,7 +173,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         toggle.controlSize = .large
         toggle.keyEquivalent = "\r"
         let buttons = NSStackView(views: [addButton, renameButton, removeButton])
-        let stack = NSStackView(views: [statusLabel, toggle, installButton, scroll, emptyLabel, buttons])
+        let statusRow = NSStackView(views: [statusDot, statusLabel])
+        statusRow.spacing = 8
+        statusDot.setContentHuggingPriority(.required, for: .horizontal)
+        statusDot.setAccessibilityElement(false)
+        let stack = NSStackView(views: [statusRow, toggle, installButton, scroll, emptyLabel, buttons])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 12
@@ -186,7 +190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
             stack.topAnchor.constraint(equalTo: content.topAnchor), stack.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             scroll.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -40),
             toggle.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -40),
-            statusLabel.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor, constant: -40),
+            statusRow.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor, constant: -40),
             scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 90)
         ])
         window.center()
@@ -223,8 +227,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         table.isEnabled = !locked
         renameButton.isEnabled = !store.selected.isEmpty
         removeButton.isEnabled = !store.selected.isEmpty && !locked
-        statusItem?.button?.title = state == "on" ? "VPN ●" : state == "connecting" ? "VPN …" : "VPN"
+        showIndicator()
         statusItem?.button?.setAccessibilityLabel("iTUNEL: " + statusLabel.stringValue)
+    }
+
+    /// Зелёный: VPN работает. Оранжевый: подключается или сайты через туннель не отвечают. Серый: выключен.
+    private func showIndicator() {
+        let connected = state == "on" && status == "Подключён"
+        let color: NSColor = connected ? .systemGreen : state != "off" || working ? .systemOrange : .systemGray
+        let name = connected ? "checkmark.shield.fill" : state != "off" || working ? "shield.lefthalf.filled" : "shield.slash"
+        func symbol(_ name: String, size: CGFloat) -> NSImage? {
+            NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+                .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: size, weight: .medium))
+        }
+        statusDot.image = symbol("circle.fill", size: 14)
+        statusDot.contentTintColor = color
+        var icon = symbol(name, size: 16)
+        if color != .systemGray {
+            // В строке меню обычные значки одноцветные, цвет задаём явно.
+            icon = icon?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 16, weight: .medium)
+                .applying(NSImage.SymbolConfiguration(hierarchicalColor: color)))
+            icon?.isTemplate = false
+        }
+        statusItem?.button?.image = icon
+        statusItem?.button?.toolTip = "iTUNEL: " + statusLabel.stringValue
     }
 
     private func accept(_ reply: [String: Any]) {

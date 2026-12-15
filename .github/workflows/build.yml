@@ -80,7 +80,10 @@ jobs:
           r = ask({"command": "connect", "id": "x", "key": "ss://broken"}); print(r); assert "error" in r
           r = ask({"command": "run"}); assert "error" in r
           PY
+          build/arm64/iTUNEL.app/Contents/MacOS/iTUNEL & pid=$!
           python3 Tests/tunnel.py "$res/sing-box"
+          sleep 4; screencapture -x build/indicator-off.png || true
+          kill $pid
           sudo bash "$res/uninstall-helper.sh"
           test ! -e "/Library/Application Support/iTUNEL"
       - name: App starts
@@ -92,5 +95,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: iTUNEL-macos
-          path: macos/build/iTUNEL-3.0-*.zip
+          path: |
+            macos/build/iTUNEL-3.0.1-*.zip
+            macos/build/indicator-*.png
           if-no-files-found: error

@@ -42,6 +42,8 @@ try:
     assert reply["state"] == "on" and reply["status"] == "Подключён"
     assert set(dns().values()) == {"172.29.0.2"}, dns()
     print("HTTPS through tunnel:", sh("curl", "-s", "-o", "/dev/null", "-m", "15", "-w", "%{http_code}", "https://example.com/"))
+    time.sleep(4)
+    subprocess.run(["screencapture", "-x", "build/indicator-on.png"])  # вид приложения, если оно запущено
     text = open(log).read()
     print("connections seen by server:", text.count("inbound connection to"))
     assert "inbound connection to 1.1.1.1:53" in text and text.count("inbound connection to") >= 3
