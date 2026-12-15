@@ -63,7 +63,8 @@ jobs:
             echo "$key" | "$res/itunel-helper" --config > /tmp/config.json
             "$res/sing-box" check -c /tmp/config.json
           done
-      - name: Service installs, answers and uninstalls
+      - name: Service and real tunnel
+        timeout-minutes: 5
         run: |
           res="$PWD/build/arm64/iTUNEL.app/Contents/Resources"
           sudo bash "$res/install-helper.sh" "$res" "$(id -u)"
@@ -79,6 +80,7 @@ jobs:
           r = ask({"command": "connect", "id": "x", "key": "ss://broken"}); print(r); assert "error" in r
           r = ask({"command": "run"}); assert "error" in r
           PY
+          python3 Tests/tunnel.py "$res/sing-box"
           sudo bash "$res/uninstall-helper.sh"
           test ! -e "/Library/Application Support/iTUNEL"
       - name: App starts
