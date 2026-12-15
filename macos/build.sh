@@ -33,5 +33,5 @@ chmod 755 "$app/Contents/Resources/sing-box" "$app/Contents/Resources/itunel-hel
 for f in sing-box itunel-helper; do codesign --force --sign - "$app/Contents/Resources/$f"; done
 codesign --force --sign - "$app"
 codesign --verify --strict --deep "$app"
-ditto -c -k --keepParent "$app" "build/iTUNEL-3.0.1-$arch.zip"
-echo "Готово: build/iTUNEL-3.0.1-$arch.zip"
+ditto -c -k --keepParent "$app" "build/iTUNEL-3.0.2-$arch.zip"
+echo "Готово: build/iTUNEL-3.0.2-$arch.zip"

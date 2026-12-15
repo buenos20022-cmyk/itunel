@@ -95,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
     private var polling = false
     private var installed = false, working = false
     private var state = "off", status = "", activeID = ""
+    private var shownMark = ""
 
     private let statusDot = NSImageView()
     private let statusLabel = NSTextField(labelWithString: "")
@@ -228,13 +229,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         renameButton.isEnabled = !store.selected.isEmpty
         removeButton.isEnabled = !store.selected.isEmpty && !locked
         showIndicator()
+        // Перерисовываем список, только когда изменилась отметка: иначе сбивались бы выбор и прокрутка.
+        let mark = activeID + state + status
+        if mark != shownMark {
+            shownMark = mark
+            let rows = IndexSet(integersIn: 0..<store.items.count)
+            table.reloadData(forRowIndexes: rows, columnIndexes: IndexSet(integer: 0))
+            if let row = store.items.firstIndex(where: { $0.id == activeID }) { table.scrollRowToVisible(row) }
+        }
         statusItem?.button?.setAccessibilityLabel("iTUNEL: " + statusLabel.stringValue)
     }
 
+    private var connected: Bool { state == "on" && status == "Подключён" }
+    private var indicatorColor: NSColor { connected ? .systemGreen : state != "off" || working ? .systemOrange : .systemGray }
+
     /// Зелёный: VPN работает. Оранжевый: подключается или сайты через туннель не отвечают. Серый: выключен.
     private func showIndicator() {
-        let connected = state == "on" && status == "Подключён"
-        let color: NSColor = connected ? .systemGreen : state != "off" || working ? .systemOrange : .systemGray
+        let color = indicatorColor
         let name = connected ? "checkmark.shield.fill" : state != "off" || working ? "shield.lefthalf.filled" : "shield.slash"
         func symbol(_ name: String, size: CGFloat) -> NSImage? {
             NSImage(systemSymbolName: name, accessibilityDescription: nil)?
@@ -426,7 +437,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 2
-        return stack
+        guard item.id == activeID, state != "off" else { return stack }
+        // Отметка туннеля, через который сейчас идёт подключение.
+        let dot = NSImageView()
+        dot.image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: nil)
+        dot.contentTintColor = indicatorColor
+        let mark = NSTextField(labelWithString: connected ? "Подключён" : state == "on" ? "Нет ответа" : "Подключение…")
+        mark.font = .systemFont(ofSize: 12, weight: .semibold)
+        name.font = .systemFont(ofSize: 13, weight: .semibold)
+        for view in [dot, mark] { view.setContentHuggingPriority(.required, for: .horizontal) }
+        mark.setContentCompressionResistancePriority(.required, for: .horizontal)
+        stack.setHuggingPriority(.defaultLow, for: .horizontal)
+        let row = NSStackView(views: [stack, dot, mark])
+        row.spacing = 6
+        row.distribution = .fill
+        return row
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) {

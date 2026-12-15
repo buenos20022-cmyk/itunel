@@ -80,6 +80,9 @@ jobs:
           r = ask({"command": "connect", "id": "x", "key": "ss://broken"}); print(r); assert "error" in r
           r = ask({"command": "run"}); assert "error" in r
           PY
+          # Список для снимка экрана: подключён будет средний туннель, выбран первый.
+          mkdir -p "$HOME/Library/Application Support/iTUNEL"
+          echo '{"selected":"a","items":[{"id":"a","name":"Дом","address":"192.0.2.1:443"},{"id":"test","name":"Амстердам","address":"192.0.2.2:443"},{"id":"c","name":"Запасной","address":"192.0.2.3:443"}]}' > "$HOME/Library/Application Support/iTUNEL/tunnels.json"
           build/arm64/iTUNEL.app/Contents/MacOS/iTUNEL & pid=$!
           python3 Tests/tunnel.py "$res/sing-box"
           sleep 4; screencapture -x build/indicator-off.png || true
@@ -96,6 +99,6 @@ jobs:
         with:
           name: iTUNEL-macos
           path: |
-            macos/build/iTUNEL-3.0.1-*.zip
+            macos/build/iTUNEL-3.0.2-*.zip
             macos/build/indicator-*.png
           if-no-files-found: error
