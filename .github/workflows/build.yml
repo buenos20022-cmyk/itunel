@@ -76,7 +76,7 @@ jobs:
               s.connect(f"/var/run/itunel3-{os.getuid()}.sock")
               s.sendall(json.dumps(m).encode() + b"\n")
               return json.loads(s.makefile().readline())
-          r = ask({"command": "status"}); print(r); assert r["state"] == "off" and r["version"] == 300
+          r = ask({"command": "status"}); print(r); assert r["state"] == "off" and r["version"] == 303
           r = ask({"command": "connect", "id": "x", "key": "ss://broken"}); print(r); assert "error" in r
           r = ask({"command": "run"}); assert "error" in r
           PY
@@ -99,6 +99,6 @@ jobs:
         with:
           name: iTUNEL-macos
           path: |
-            macos/build/iTUNEL-3.0.2-*.zip
+            macos/build/iTUNEL-3.0.3-*.zip
             macos/build/indicator-*.png
           if-no-files-found: error

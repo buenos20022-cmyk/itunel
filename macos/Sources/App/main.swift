@@ -105,7 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
     private let addButton = NSButton(title: "Добавить…", target: nil, action: nil)
     private let renameButton = NSButton(title: "Переименовать…", target: nil, action: nil)
     private let removeButton = NSButton(title: "Удалить…", target: nil, action: nil)
-    private let installButton = NSButton(title: "Установить VPN-службу…", target: nil, action: nil)
+    private let installButton = NSButton(title: "Установить или обновить VPN-службу…", target: nil, action: nil)
 
     init(store: Store) { self.store = store }
 
@@ -218,7 +218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
 
     private func updateControls() {
         let active = store.items.first { $0.id == activeID }
-        if !installed && !working { statusLabel.stringValue = "Один раз установите VPN-службу" }
+        if !installed && !working { statusLabel.stringValue = "Установите или обновите VPN-службу" }
         else { statusLabel.stringValue = status + (state == "on" && active != nil ? " · " + active!.name : "") }
         toggle.title = state == "on" ? "Отключить" : state == "connecting" ? "Отменить" : "Подключить"
         toggle.isEnabled = !working && installed && (state != "off" || !store.selected.isEmpty)
@@ -329,14 +329,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTableViewDataSource,
         alert.messageText = title
         alert.addButton(withTitle: button)
         alert.addButton(withTitle: "Отмена")
-        let nameField = NSTextField(string: name), keyField = NSSecureTextField()
+        let nameField = NSTextField(string: name), keyField = NSTextField()
+        // Ссылка видна целиком и переносится по строкам.
+        keyField.cell?.wraps = true
+        keyField.cell?.isScrollable = false
+        keyField.lineBreakMode = .byCharWrapping
+        keyField.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
         nameField.placeholderString = withKey ? "Название (можно не заполнять)" : "Название"
         keyField.placeholderString = "Ссылка ss:// или vless://"
         nameField.setAccessibilityLabel("Название")
         keyField.setAccessibilityLabel("Ссылка")
-        nameField.frame = NSRect(x: 0, y: 0, width: 320, height: 24)
-        keyField.frame = NSRect(x: 0, y: 34, width: 320, height: 24)
-        let box = NSView(frame: NSRect(x: 0, y: 0, width: 320, height: withKey ? 58 : 24))
+        nameField.frame = NSRect(x: 0, y: 0, width: 420, height: 24)
+        keyField.frame = NSRect(x: 0, y: 34, width: 420, height: 90)
+        let box = NSView(frame: NSRect(x: 0, y: 0, width: 420, height: withKey ? 124 : 24))
         box.addSubview(nameField)
         if withKey { box.addSubview(keyField); keyField.nextKeyView = nameField }
         alert.accessoryView = box

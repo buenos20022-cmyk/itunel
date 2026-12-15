@@ -46,6 +46,28 @@ func resolve(_ host: String) throws -> String {
     return String(cString: name)
 }
 
+/// Создаёт файл, доступный только root. При неудаче сообщает причину, которую назвала система.
+func writePrivate(_ data: Data, to path: String) throws {
+    func fail(_ step: String) -> TunnelError {
+        let reason = String(cString: strerror(errno))
+        log("\(step) \(path): \(reason)")
+        return TunnelError("Не удалось записать конфигурацию (\(step)): \(reason)")
+    }
+    // Папку могли удалить, пока служба работала.
+    if mkdir(root, 0o755) == 0 { chmod(root, 0o755) } else if errno != EEXIST { throw fail("mkdir") }
+    if unlink(path) != 0 && errno != ENOENT { throw fail("unlink") }
+    let fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+    guard fd >= 0 else { throw fail("open") }
+    defer { close(fd) }
+    let bytes = [UInt8](data)
+    var sent = 0
+    while sent < bytes.count {
+        let n = bytes[sent...].withUnsafeBytes { write(fd, $0.baseAddress, $0.count) }
+        guard n > 0 else { throw fail("write") }
+        sent += n
+    }
+}
+
 // MARK: - Системный DNS
 
 enum SystemDNS {
@@ -112,9 +134,9 @@ final class Engine {
         let ip = try resolve(key.host)
         let data = try engineConfig(key, serverIP: ip)
         // Файл содержит ключ: создаём его сразу доступным только root.
-        try? FileManager.default.removeItem(atPath: configPath)
-        guard FileManager.default.createFile(atPath: configPath, contents: data, attributes: [.posixPermissions: 0o600])
-        else { throw TunnelError("Не удалось записать конфигурацию") }
+        try writePrivate(data, to: configPath)
+        guard FileManager.default.isExecutableFile(atPath: enginePath)
+        else { throw TunnelError("Файлы VPN-службы повреждены. Переустановите службу") }
         let check = run(enginePath, ["check", "-c", configPath])
         guard check.status == 0 else {
             log("engine rejected config: \(check.output)")
