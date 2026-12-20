@@ -3,10 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 arch=${1:-$(uname -m)}
-version=1.12.25
+version=1.14.10
 case "$arch" in
-    arm64) go=arm64; sum=a4a06d507f3f4d951490168d1372fce4c02db7211e88af9da13f93ed98068d5e ;;
-    x86_64) go=amd64; sum=fb9cb2a1d3160b9ef4a288818286ad27711907228232b8d84410cad7e42726d8 ;;
+    arm64) go=arm64; sum=6a50c4b429911288d4a204d26d17030f113bd2158d0aa4493960baba52740675 ;;
+    x86_64) go=amd64; sum=f76d7c2a27e2034f142d94b59f3fdd986822dc5ed7b970925e2098704731a993 ;;
     *) echo 'arm64 или x86_64'; exit 1 ;;
 esac
 out="build/$arch"
@@ -33,5 +33,5 @@ chmod 755 "$app/Contents/Resources/sing-box" "$app/Contents/Resources/itunel-hel
 for f in sing-box itunel-helper; do codesign --force --sign - "$app/Contents/Resources/$f"; done
 codesign --force --sign - "$app"
 codesign --verify --strict --deep "$app"
-ditto -c -k --keepParent "$app" "build/iTUNEL-3.0.3-$arch.zip"
-echo "Готово: build/iTUNEL-3.0.3-$arch.zip"
+ditto -c -k --keepParent "$app" "build/iTUNEL-3.0.4-$arch.zip"
+echo "Готово: build/iTUNEL-3.0.4-$arch.zip"

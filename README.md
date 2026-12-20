@@ -4,7 +4,7 @@
 
 | Папка | Платформа | Ссылки | Движок |
 |---|---|---|---|
-| `macos` | macOS 12 и новее, Intel и Apple Silicon | `ss://`, `vless://` (TCP с Reality или TLS) | sing-box 1.12.25 |
+| `macos` | macOS 12 и новее, Intel и Apple Silicon | `ss://`, `vless://` (TCP с Reality или TLS) | sing-box 1.14.10 |
 | `android` | Android 8.0 и новее | `ss://` | Outline tun2socks 3.4.0 |
 
 Готовые сборки: вкладка Actions → последний запуск → Artifacts.
@@ -28,4 +28,4 @@
 
 ## Лицензии
 
-sing-box распространяется отдельной программой внутри приложения по GPL-3.0-or-later, исходный код: https://github.com/SagerNet/sing-box/tree/v1.12.25. Outline tun2socks: Apache License 2.0.
+sing-box распространяется отдельной программой внутри приложения по GPL-3.0-or-later, исходный код: https://github.com/SagerNet/sing-box/tree/v1.14.10. Outline tun2socks: Apache License 2.0.

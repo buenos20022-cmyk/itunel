@@ -2,7 +2,7 @@ import Foundation
 
 /// Общий код приложения и службы: разбор ключей, конфигурация движка, обмен через сокет.
 
-let helperVersion = 303
+let helperVersion = 304
 let tunnelDNS = "172.29.0.2"
 
 struct TunnelError: LocalizedError {
